@@ -35,6 +35,11 @@ The angle is tracked as an accumulated value on the configured axis and directio
 Rotation and progress are clamped, and completion is raised once.
 Reset restores the original local rotation.
 
+## Profiler Finding 
+
+During Play Mode profiling, I noticed a CPU spike of 52.98 ms. Most of it came from EditorLoop (44.18 ms), while PlayerLoop took 8.03 ms. Canvas updates also allocated 135.6 KB of memory in this frame.
+One possible optimization is to update UI text only when its value changes to reduce unnecessary canvas rebuilds and memory allocations.
+
 ## Known limitations
 
 Desktop mouse input only. VR controllers are not included yet.
