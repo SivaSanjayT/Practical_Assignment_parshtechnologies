@@ -1,27 +1,37 @@
 using System;
 using UnityEngine;
 
-/// <summary>
-/// Starter script for the handwheel interaction.
-/// This file intentionally contains logic defects for the candidate to identify and fix.
-/// It is expected to compile; the assessment is focused on debugging its behaviour.
-/// </summary>
-public class ValveSpinner : MonoBehaviour
+public class ValveSpinner : MonoBehaviour, IInteractable
 {
     [Header("Rotation Settings")]
     [SerializeField] private Transform handwheel;
+    [SerializeField] private Vector3 rotationAxis = Vector3.up;
+    [SerializeField] private bool clockwise = true;
     [SerializeField] private float rotationSpeed = 90f;
     [SerializeField] private float targetRotationDegrees = 180f;
+
+    [Header("Procedure")]
+    [SerializeField] private ProcedureController procedure;
 
     [Header("Runtime State")]
     [SerializeField] private bool isTurning;
     [SerializeField] private float progress;
 
     private float accumulatedRotation;
+    private bool isComplete;
+    private Quaternion originalLocalRotation;
 
     public event Action OnRotationCompleted;
 
-    public float Progress => progress;
+    public string ActionName
+    {
+        get { return "rotate_valve"; }
+    }
+
+    public float Progress
+    {
+        get { return progress; }
+    }
 
     private void Awake()
     {
@@ -29,51 +39,92 @@ public class ValveSpinner : MonoBehaviour
         {
             handwheel = transform;
         }
+
+        targetRotationDegrees = Mathf.Max(1f, targetRotationDegrees);
+        originalLocalRotation = handwheel.localRotation;
     }
 
     private void Update()
     {
-        if (!isTurning)
+        if (!isTurning || isComplete)
         {
             return;
         }
 
-        // The interaction layer is expected to call BeginTurning and EndTurning.
-        float rotationThisFrame = rotationSpeed * Time.deltaTime;
+        float remaining = targetRotationDegrees - accumulatedRotation;
+        accumulatedRotation += Mathf.Min(rotationSpeed * Time.deltaTime, remaining);
+        progress = Mathf.Clamp01(accumulatedRotation / targetRotationDegrees);
 
-        // Rotate the wheel around its local Y axis.
-        handwheel.Rotate(Vector3.up, rotationThisFrame * Time.deltaTime, Space.Self);
+        float angle = clockwise ? accumulatedRotation : -accumulatedRotation;
+        handwheel.localRotation = originalLocalRotation * Quaternion.AngleAxis(angle, rotationAxis);
 
-        // Read the current local angle and use it to calculate completion.
-        float currentAngle = handwheel.localEulerAngles.y;
-        progress = currentAngle / targetRotationDegrees;
-
-        if (progress >= 1f)
+        if (progress < 1f)
         {
-            OnRotationCompleted?.Invoke();
+            return;
         }
+
+        isTurning = false;
+        isComplete = true;
+
+        OnRotationCompleted?.Invoke();
+
+        if (procedure != null)
+        {
+            procedure.CompleteStep(ActionName);
+        }
+    }
+
+    public void Configure(Vector3 axis, bool turnClockwise, float degrees)
+    {
+        rotationAxis = axis.normalized;
+        clockwise = turnClockwise;
+        targetRotationDegrees = Mathf.Max(1f, degrees);
     }
 
     public void BeginTurning()
     {
+        if (isComplete)
+        {
+            return;
+        }
+
         isTurning = true;
     }
 
     public void EndTurning()
     {
-        // Stop the current interaction.
-        isTurning = true;
+        isTurning = false;
     }
 
     public void ResetRotation()
     {
         isTurning = false;
+        isComplete = false;
         accumulatedRotation = 0f;
         progress = 0f;
 
         if (handwheel != null)
         {
-            handwheel.localRotation = Quaternion.identity;
+            handwheel.localRotation = originalLocalRotation;
         }
+    }
+
+    public void OnInteractionStarted(RaycastHit hit)
+    {
+        if (procedure != null && !procedure.RequestAction(ActionName))
+        {
+            return;
+        }
+
+        BeginTurning();
+    }
+
+    public void OnInteractionHeld(Ray pointerRay)
+    {
+    }
+
+    public void OnInteractionEnded()
+    {
+        EndTurning();
     }
 }
