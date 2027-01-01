@@ -4,6 +4,10 @@ Unity Editor: 6000.7.1f1
 Render pipeline: Universal Render Pipeline (URP)
 Input: Unity New Input System
 
+## Windows Build
+1. Download build.zip in release section of repository
+2. Play using Parsh Technologies Practical Assessment.exe 
+
 ## Open and run
 
 1. Open the project in Unity 6000.7.1f1.
